@@ -3,14 +3,14 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLiveQuery } from "dexie-react-hooks";
-import { Plus, Copy, Trash2, ArrowUpRight, Upload } from "lucide-react";
+import { Plus, Copy, Trash2, ArrowUpRight, FileText, Upload } from "lucide-react";
 import { toast } from "@/lib/notifications";
 import { db } from "@/lib/db/database";
 import { createPlan, deletePlan, duplicatePlan } from "./repository";
 import { seedDemo } from "./demo";
 import { formatDate, errorMessage } from "@/lib/labels";
 import type { Plan } from "@/lib/schema/plan";
-import { Brand } from "@/components/plan/brand";
+import { WorkspaceHeader } from "@/components/plan/workspace-header";
 import { PlanEmblem } from "@/components/plan/plan-emblem";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -34,33 +34,61 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { ImportDialog } from "@/features/import/import-dialog";
 import { BackupMenu } from "@/features/backup/backup-menu";
 import { Input } from "@/components/ui/input";
-import { matchesPlan, taskStats, type PlanFilter } from "./productivity";
+import { deadlineInfo, matchesPlan, taskStats, type PlanFilter } from "./productivity";
+import { assignmentRows } from "@/features/activists/workload";
+import { taskHref } from "@/features/activists/task-assignments";
+import { displayDay } from "@/features/editorial/calendar";
 import { useLocalDate } from "./use-local-date";
 import { ACTIVIST_PREFIX, directoryNames } from "@/features/activists/directory";
 import { migrateLegacyPeople } from "@/features/activists/people-repository";
+type OverviewLibrary = { plans: Plan[]; onCreate: () => void; creating: boolean };
+const overviewPageSize = 5;
+
+const overviewFilters: { value: PlanFilter; label: string }[] = [
+  { value: "all", label: "Все планы" },
+  { value: "unfinished", label: "Не завершено" },
+  { value: "overdue", label: "Просрочено" },
+  { value: "upcoming", label: "На 7 дней" },
+  { value: "recent", label: "Недавние" },
+];
+
 export function Dashboard() {
+  return <PlanLibrary />;
+}
+
+export function PlanLibrary({ overview }: { overview?: OverviewLibrary }) {
   const router = useRouter();
-  const plans = useLiveQuery(() =>
-    db.plans.orderBy("updatedAt").reverse().toArray(),
+  const embedded = Boolean(overview);
+  const localPlans = useLiveQuery(
+    () => embedded ? [] : db.plans.orderBy("updatedAt").reverse().toArray(),
+    [embedded],
   );
+  const plans = overview?.plans ?? localPlans;
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [deleting, setDeleting] = useState<Plan>();
   const [importing, setImporting] = useState(false);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<PlanFilter>("all");
+  const [showAll, setShowAll] = useState(false);
   const today = useLocalDate();
   const rosterRows = useLiveQuery(
-    () => db.settings.filter((row) => row.key.startsWith(ACTIVIST_PREFIX)).toArray(),
-    [],
+    () => embedded ? [] : db.settings.filter((row) => row.key.startsWith(ACTIVIST_PREFIX)).toArray(),
+    [embedded],
   );
   const rememberedPeople = directoryNames(rosterRows ?? []);
 
   const visiblePlans = plans?.filter(plan => matchesPlan(plan, query, filter, today));
+  const collapsed = embedded && !showAll && (visiblePlans?.length ?? 0) > overviewPageSize;
   const stats = taskStats((plans ?? []).flatMap(p => Object.values(p.tasks)), today);
+  const nextDeadline = assignmentRows(plans ?? []).flatMap(row => {
+    const { days } = deadlineInfo(row.task, today);
+    return days !== undefined && days >= 0 && row.task.deadline ? [{ row, date: row.task.deadline }] : [];
+  }).sort((a, b) => a.date.localeCompare(b.date))[0];
   useEffect(() => {
+    if (embedded) return;
     void seedDemo().then(() => migrateLegacyPeople()).catch((e) => setError(errorMessage(e)));
-  }, []);
+  }, [embedded]);
   const run = async (action: () => Promise<void>) => {
     setBusy(true);
     try {
@@ -71,40 +99,33 @@ export function Dashboard() {
       setBusy(false);
     }
   };
-  const create = () =>
+  const create = overview?.onCreate ?? (() =>
     void run(async () => {
       const plan = await createPlan();
       router.push(`/plan/${plan.id}`);
-    });
+    }));
+  const importButton = (
+    <Button variant="outline" disabled={busy} onClick={() => setImporting(true)}>
+      <Upload data-icon="inline-start" />
+      Импорт JSON
+    </Button>
+  );
+  const search = <Input type="search" aria-label="Поиск планов" placeholder="План, задача или ответственный…" value={query} onChange={event => setQuery(event.target.value)} />;
+  const Container = embedded ? "section" : "main";
   return (
     <>
-      <header className="app-bar">
-        <Brand />
-        <span className="local-indicator">
-          <span />
-          Локальное пространство
-        </span>
-      </header>
-      <main className="dashboard">
-        <section className="dashboard-heading dashboard-hero" aria-labelledby="dashboard-title">
-          <div className="dashboard-hero-copy">
-            <p className="dashboard-hero-kicker">ИПОС · Рабочее пространство</p>
+      {!embedded && <WorkspaceHeader />}
+      <Container className={embedded ? "overview-library" : "dashboard"} aria-labelledby={embedded ? "overview-library-title" : undefined}>
+        {!embedded && <>
+          <section className="dashboard-heading ipos-library-heading" aria-labelledby="dashboard-title">
+          <div>
             <h1 id="dashboard-title">Контент-планы</h1>
-            <p className="dashboard-hero-description">
-              От идеи и задания — к готовому медиапроекту.
-            </p>
+            <p>Библиотека планов, брифов и задач медиасектора.</p>
           </div>
           <div className="dashboard-actions">
             <BackupMenu />
             <Button asChild variant="outline"><Link href="/activists">Активисты</Link></Button>
-            <Button
-              variant="outline"
-              disabled={busy}
-              onClick={() => setImporting(true)}
-            >
-              <Upload data-icon="inline-start" />
-              Импорт JSON
-            </Button>
+            {importButton}
             <Button disabled={busy} onClick={create}>
               <Plus data-icon="inline-start" />
               Новый план
@@ -123,7 +144,7 @@ export function Dashboard() {
           <span>Готово <strong>{stats.completed}</strong></span>
         </div>
         <div className="library-search" role="search" aria-label="Поиск по библиотеке">
-          <Input type="search" aria-label="Поиск планов" placeholder="План, задача или ответственный…" value={query} onChange={e => setQuery(e.target.value)} />
+          {search}
           <select aria-label="Фильтр планов" value={filter} onChange={e => setFilter(e.target.value as PlanFilter)}>
             <option value="all">Все планы</option><option value="unfinished">С незавершёнными задачами</option><option value="overdue">С просроченными задачами</option><option value="recent">Изменены за 7 дней</option>
           </select>
@@ -141,33 +162,58 @@ export function Dashboard() {
             </ul>
           ) : <p>Добавляйте людей в разделе «Активисты». Неоднозначные строки старых заданий остаются текстом до вашей проверки.</p>}
         </details>
-        <section className="plan-list" aria-label="Сохранённые планы">
+        </>}
+        <div className="ipos-library-grid">
+        <section className="plan-list" aria-label={embedded ? undefined : "Сохранённые планы"}>
+          {embedded ? (
+            <div className="overview-library-header">
+              <div className="overview-library-heading">
+                <h2 id="overview-library-title">Сохранённые планы</h2>
+                <span role="status" aria-label="Найдено планов">{visiblePlans?.length ?? 0} / {plans?.length ?? 0}</span>
+              </div>
+              <div className="overview-library-toolbar" role="search" aria-label="Поиск по библиотеке">
+                {search}
+                <BackupMenu />
+                {importButton}
+              </div>
+              <div className="overview-library-filters" role="group" aria-label="Фильтр планов">
+                {overviewFilters.map(({ value, label }) => (
+                  <button key={value} type="button" aria-pressed={filter === value} onClick={() => setFilter(value)}>{label}</button>
+                ))}
+              </div>
+            </div>
+          ) : (
           <div className="list-label">
             <h2>
               Найдено планов <span role="status">{visiblePlans?.length ?? "…"} / {plans?.length ?? "…"}</span>
             </h2>
             <span>Обновлены недавно</span>
           </div>
+          )}
           {!plans && !error && <Skeleton className="h-28 w-full" />}
-          {visiblePlans?.map((plan) => {
+          {(collapsed ? visiblePlans?.slice(0, overviewPageSize) : visiblePlans)?.map((plan) => {
             const tasks = Object.values(plan.tasks);
             const done = tasks.filter((task) => task.status === "done").length;
+            const overdue = embedded ? taskStats(tasks, today).overdue : 0;
             return (
               <article className="plan-row" key={plan.id}>
                 <span className="plan-row-icon" aria-hidden="true">
-                  <PlanEmblem size={32} />
+                  {embedded ? <FileText size={18} /> : <PlanEmblem size={32} />}
                 </span>
                 <div className="plan-row-content">
                   <Link className="plan-title" href={`/plan/${plan.id}`}>
                     <span>{plan.title}</span>
                     <ArrowUpRight size={17} aria-hidden="true" />
                   </Link>
+                  {overdue > 0 && <p className="overview-plan-overdue">Просрочено: {overdue}</p>}
                   <div className="plan-row-meta">
                     <time dateTime={plan.updatedAt}>
-                      Обновлён {formatDate(plan.updatedAt)}
+                      {!embedded && "Обновлён "}{formatDate(plan.updatedAt)}
                     </time>
-                    <span>Задач: {tasks.length}</span>
-                    <span>Готово: {done}</span>
+                    {embedded ? <span>{done} из {tasks.length} готово</span> : <>
+                      <span>Задач: {tasks.length}</span>
+                      <span>Готово: {done}</span>
+                    </>}
                   </div>
                   <p className="plan-row-summary" title={tasks.map(task=>task.title).join(' · ')}>{tasks.length ? tasks.slice(0,2).map(task=>task.title).join(' · ') + (tasks.length>2 ? ` · ещё ${tasks.length-2}` : '') : 'Добавьте первое задание или начните с текста'}</p>
                   <div
@@ -216,6 +262,7 @@ export function Dashboard() {
               </article>
             );
           })}
+          {collapsed && <div className="overview-library-more"><Button type="button" variant="outline" onClick={() => setShowAll(true)}>Показать все планы ({visiblePlans?.length})</Button></div>}
           {Boolean(plans?.length) && visiblePlans?.length === 0 && <div className="search-empty" role="status"><p>Планы не найдены. Измените запрос или фильтр.</p><Button variant="ghost" onClick={() => { setQuery(""); setFilter("all"); }}>Сбросить поиск</Button></div>}
           {plans?.length === 0 && (
             <Empty>
@@ -230,7 +277,7 @@ export function Dashboard() {
                 </EmptyDescription>
               </EmptyHeader>
               <EmptyContent>
-                <Button disabled={busy} onClick={create}>
+                <Button disabled={busy || overview?.creating} onClick={create}>
                   <Plus data-icon="inline-start" />
                   Новый план
                 </Button>
@@ -238,12 +285,25 @@ export function Dashboard() {
             </Empty>
           )}
         </section>
-        <footer className="dashboard-footer">
+        {!embedded && <aside className="ipos-panel">
+          <header><h2>Ближайший срок</h2><Link href="/calendar">Календарь</Link></header>
+          {nextDeadline ? (
+            <ul className="ipos-rows ipos-releases">
+              <li><Link href={taskHref(nextDeadline.row.planId, nextDeadline.row.task.id)}>
+                <time dateTime={nextDeadline.date}>{displayDay(nextDeadline.date)}</time>
+                <span className="ipos-row-text"><strong>{nextDeadline.row.task.title || "Задача без названия"}</strong><small>{nextDeadline.row.planTitle}</small></span>
+              </Link></li>
+            </ul>
+          ) : <p className="ipos-empty-copy">Предстоящих сроков пока нет.</p>}
+          <p className="ipos-empty-copy"><Link href="/activists/workload">Нагрузка команды</Link></p>
+        </aside>}
+        </div>
+        {!embedded && <footer className="dashboard-footer">
           <p>
             Планы сохраняются в этом браузере. «Резервная копия» скачивает всю библиотеку с историей. Перед копированием дождитесь сохранения в открытых вкладках.
           </p>
-        </footer>
-      </main>
+        </footer>}
+      </Container>
       {deleting && (
         <Dialog
           open

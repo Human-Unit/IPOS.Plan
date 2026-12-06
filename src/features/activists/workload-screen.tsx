@@ -1,20 +1,15 @@
 "use client";
 import Link from "next/link";
-import { Brand } from "@/components/plan/brand";
-import { Button } from "@/components/ui/button";
+import { WorkspaceHeader } from "@/components/plan/workspace-header";
 import { usePeople } from "./people-hooks";
 import { WorkloadPanel } from "./workload-panel";
 export function WorkloadScreen() {
   const { people, error } = usePeople();
   return (
     <>
-      <header className="app-bar">
-        <Brand />
-        <Button asChild variant="ghost">
-          <Link href="/activists">К активистам</Link>
-        </Button>
-      </header>
+      <WorkspaceHeader />
       <main className="people-page">
+        <Link className="ipos-breadcrumb" href="/activists">К активистам</Link>
         <div className="people-heading">
           <div>
             <p className="panel-eyebrow">Медиасектор ИПОС</p>

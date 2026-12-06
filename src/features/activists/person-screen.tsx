@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import Link from "next/link";
-import { Brand } from "@/components/plan/brand";
+import { WorkspaceHeader } from "@/components/plan/workspace-header";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -22,13 +22,9 @@ export function PersonScreen({ id }: { id: string }) {
   const person = people.find((p) => p.id === id);
   return (
     <>
-      <header className="app-bar">
-        <Brand />
-        <Button asChild variant="ghost">
-          <Link href="/activists">К активистам</Link>
-        </Button>
-      </header>
+      <WorkspaceHeader />
       <main className="people-page">
+        <Link className="ipos-breadcrumb" href="/activists">К активистам</Link>
         {error && (
           <p role="alert" className="person-error">
             {error}
@@ -50,10 +46,10 @@ export function PersonScreen({ id }: { id: string }) {
           <>
             <div className="people-heading">
               <div>
-                <p className="panel-eyebrow">
+                <h1>{person.displayName}</h1>
+                <p className="panel-eyebrow person-status">
                   {membershipLabels[person.membershipStatus]}
                 </p>
-                <h1>{person.displayName}</h1>
                 <p className="muted">
                   {[
                     person.role,

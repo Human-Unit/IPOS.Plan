@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { db } from "@/lib/db/database";
 import type { Plan, PortablePlan } from "@/lib/schema/plan";
+import { invalidateEditedReviews } from "@/features/editorial/review";
 import { replacePlan, savePlan } from "./repository";
 import { errorMessage } from "@/lib/labels";
 export function usePlan(id: string) {
@@ -39,7 +40,7 @@ export function usePlan(id: string) {
   }, [id]);
   const update = useCallback((fn: (p: Plan) => Plan) => {
     if (!current.current) return;
-    const next = fn(current.current);
+    const next = invalidateEditedReviews(current.current, fn(current.current));
     current.current = next;
     dirty.current = true;
     change.current++;

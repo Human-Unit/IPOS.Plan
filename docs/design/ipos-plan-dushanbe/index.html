@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="ru" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>IPOS.Plan · Студенческий совет филиала МГУ</title>
+  <link rel="stylesheet" href="reference.css">
+  <script src="reference.js" defer></script>
+</head>
+<body>
+  <svg xmlns="http://www.w3.org/2000/svg" class="icon-source" aria-hidden="true">
+    <symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4m0-14.2-1.4 1.4M6.3 17.7l-1.4 1.4"/></symbol>
+    <symbol id="moon" viewBox="0 0 24 24"><path d="M20.9 13.4A9 9 0 0 1 10.6 3.1 9 9 0 1 0 20.9 13.4Z"/></symbol>
+    <symbol id="layers" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5M3 16l9 5 9-5"/></symbol>
+    <symbol id="chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="send" viewBox="0 0 24 24"><path d="m4 12 16-8-8 16-2.2-5.8L4 12Zm5.8 2.2L20 4"/></symbol>
+    <symbol id="summary" viewBox="0 0 24 24"><path d="M13 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9l-6-6Zm0 0v6h6M9 13h6m-6 4h6"/></symbol>
+    <symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="review" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.2 2.2 4.8-4.8"/></symbol>
+    <symbol id="workload" viewBox="0 0 24 24"><path d="M4 20h16M6 16v-4m6 4V5m6 11V9"/></symbol>
+    <symbol id="shield" viewBox="0 0 24 24"><path d="M12 22s7-3.5 7-10V5l-7-3-7 3v7c0 6.5 7 10 7 10Z"/><path d="m9 12 2 2 4-4"/></symbol>
+    <symbol id="pin" viewBox="0 0 24 24"><path d="M19 10c0 5-7 10-7 10S5 15 5 10a7 7 0 0 1 14 0Z"/><circle cx="12" cy="10" r="2.2"/></symbol>
+    <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+  </svg>
+
+  <header class="masthead">
+    <div class="identity">
+      <img class="emblem" src="student-council-emblem.svg" alt="" width="34" height="42">
+      <div>
+        <div class="wordmark">IPOS<span>.</span>Plan</div>
+        <div class="affiliation">Студенческий совет · МГУ в Душанбе</div>
+      </div>
+    </div>
+
+    <nav class="navigation" aria-label="Рабочее пространство">
+      <button type="button" data-panel="plans">Планы</button>
+      <a href="#workspace" aria-current="page">Агент</a>
+      <button type="button" data-panel="team">Команда</button>
+    </nav>
+
+    <div class="theme-switch" role="group" aria-label="Оформление">
+      <button type="button" data-theme-choice="light" aria-label="Светлая тема" aria-pressed="true">
+        <svg class="icon" aria-hidden="true"><use href="#sun"/></svg>
+      </button>
+      <button type="button" data-theme-choice="dark" aria-label="Тёмная тема" aria-pressed="false">
+        <svg class="icon" aria-hidden="true"><use href="#moon"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="screen">
+    <section id="workspace" class="workspace" aria-labelledby="welcome" tabindex="-1">
+      <div class="workspace-content">
+        <h1 id="welcome">Что в плане<br>на сегодня?</h1>
+        <p class="intro">Спросите агента о задачах и сроках<br class="desktop-break"> медиасектора или откройте сводку по плану.</p>
+
+        <form class="composer" id="composer">
+          <div class="plan-row">
+            <label for="plan">Текущий план</label>
+            <div class="plan-control">
+              <svg class="icon plan-icon" aria-hidden="true"><use href="#layers"/></svg>
+              <select id="plan" name="plan">
+                <option>ИПОС · План трёх Reels</option>
+                <option>Контент-план медиасектора</option>
+              </select>
+              <svg class="icon plan-chevron" aria-hidden="true"><use href="#chevron"/></svg>
+            </div>
+          </div>
+          <div class="command-row">
+            <label class="visually-hidden" for="command">Команда или вопрос</label>
+            <textarea id="command" name="command" rows="2" maxlength="300" placeholder="Напишите команду или вопрос…" required></textarea>
+            <button class="send-button" type="submit" aria-label="Отправить" title="Отправить">
+              <svg class="icon" aria-hidden="true"><use href="#send"/></svg>
+            </button>
+          </div>
+        </form>
+
+        <div class="shortcuts" role="group" aria-label="Быстрые запросы">
+          <button type="button" data-shortcut="summary"><svg class="icon" aria-hidden="true"><use href="#summary"/></svg>Сводка</button>
+          <button type="button" data-shortcut="overdue"><svg class="icon" aria-hidden="true"><use href="#clock"/></svg>Просрочено</button>
+          <button type="button" data-shortcut="review"><svg class="icon" aria-hidden="true"><use href="#review"/></svg>На проверке</button>
+          <button type="button" data-shortcut="workload"><svg class="icon" aria-hidden="true"><use href="#workload"/></svg>Нагрузка</button>
+        </div>
+
+        <p class="confirmation"><svg class="icon" aria-hidden="true"><use href="#shield"/></svg>Изменения применяются после подтверждения.</p>
+        <div class="response" id="response" role="status" hidden>
+          <strong>Пример ответа · <span id="response-plan"></span></strong>
+          <p id="response-text"></p>
+        </div>
+      </div>
+    </section>
+
+    <figure class="campus">
+      <img src="campus-dushanbe.webp" alt="Иллюстрация фасада Душанбинского филиала МГУ в сумерках">
+      <figcaption>
+        <div class="campus-title">Филиал МГУ<br>в Душанбе</div>
+        <div class="campus-meta">
+          <span><svg class="icon" aria-hidden="true"><use href="#pin"/></svg>ул. Бохтар, 35/1</span>
+          <span>Иллюстрация</span>
+        </div>
+      </figcaption>
+    </figure>
+  </main>
+
+  <dialog id="preview" aria-labelledby="preview-title" aria-describedby="preview-copy">
+    <div class="dialog-head">
+      <h2 id="preview-title"></h2>
+      <form method="dialog">
+        <button class="close-button" type="submit" aria-label="Закрыть" autofocus>
+          <svg class="icon" aria-hidden="true"><use href="#close"/></svg>
+        </button>
+      </form>
+    </div>
+    <p id="preview-copy"></p>
+    <div id="preview-actions"></div>
+  </dialog>
+</body>
+</html>

@@ -7,6 +7,7 @@ import {
   Eye,
   Pencil,
   Share2,
+  Globe2,
   Maximize2,
   Minimize2,
 } from "lucide-react";
@@ -17,12 +18,18 @@ import { event, saveRevision } from "./repository";
 import { PlanRenderer } from "@/components/plan/renderer";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { WorkspaceHeader } from "@/components/plan/workspace-header";
 import { PlanActionsMenu } from "@/components/editor/plan-actions-menu";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ImportDialog } from "@/features/import/import-dialog";
 import { ExportDialog } from "@/features/export/export-dialog";
 import { ShareDialog } from "@/features/sharing/share-dialog";
+import { PublicationControls } from "@/features/sharing/publication-controls";
+import { applyReview } from "@/features/editorial/review";
+import { setTaskEditorial } from "@/features/editorial/metadata";
+import { moveTaskToStage } from "@/features/editorial/stages";
 import { HistoryDialog } from "@/features/revisions/history-dialog";
 import { encodeShare } from "@/lib/share/codec";
 import { errorMessage } from "@/lib/labels";
@@ -48,7 +55,7 @@ export function EditorScreen({ id }: { id: string }) {
   const [mode, setMode] = useState<"workspace" | "document">("workspace");
   const [focusMode, setFocusMode] = useState(false);
   const [watermark, setWatermark] = useState(true);
-  const [dialog, setDialog] = useState<"import" | "export" | "history">();
+  const [dialog, setDialog] = useState<"import" | "export" | "history" | "publish">();
   const [exportPlan, setExportPlan] = useState<PortablePlan>();
   const [shareUrl, setShareUrl] = useState("");
   const [busy, setBusy] = useState(false);
@@ -180,6 +187,7 @@ export function EditorScreen({ id }: { id: string }) {
     );
   return (
     <>
+      {!focusMode && <WorkspaceHeader />}
       <header
         className={`${preview ? "preview-bar" : "editor-bar"}${focusMode ? " is-focus" : ""}`}
       >
@@ -328,6 +336,19 @@ export function EditorScreen({ id }: { id: string }) {
             <Share2 data-icon="inline-start" />
             Поделиться
           </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={busy}
+            onClick={() => void run(async () => {
+              const saved = await flush();
+              setExportPlan(toPortable(saved));
+              setDialog("publish");
+            })}
+          >
+            <Globe2 data-icon="inline-start" />
+            Опубликовать
+          </Button>
         </nav>
       </header>
       <main className={`editor-stage${focusMode ? " focus-stage" : ""}`}>
@@ -360,6 +381,12 @@ export function EditorScreen({ id }: { id: string }) {
           inert={busy || dialog !== undefined || Boolean(shareUrl)}
         >
           <PlanRenderer
+          onReviewAction={async (taskId, action, feedback) => {
+            update(current => applyReview(current, taskId, action, feedback));
+            await flush();
+          }}
+          onEditorialChange={(taskId, change) => update(current => setTaskEditorial(current, taskId, change))}
+          onStageChange={(taskId, stage) => update(current => moveTaskToStage(current, taskId, stage))}
           onAssignmentChange={(taskId, value, text) => update(p => setTaskAssignment(p, taskId, value, text))}
           onOpenPerson={personId => void run(async () => { await flush(); router.push(`/activists/${personId}`); })}
             key={generation}
@@ -401,6 +428,17 @@ export function EditorScreen({ id }: { id: string }) {
             await replace(data, "PLAN_RESTORED");
           }}
         />
+      )}
+      {dialog === "publish" && exportPlan && (
+        <Dialog open onOpenChange={open => { if (!open) setDialog(undefined); }}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Опубликовать план</DialogTitle>
+              <DialogDescription>Получатели ссылки смогут открыть документ для чтения.</DialogDescription>
+            </DialogHeader>
+            <PublicationControls plan={exportPlan} planId={id} />
+          </DialogContent>
+        </Dialog>
       )}
       {shareUrl && (
         <ShareDialog url={shareUrl} onClose={() => setShareUrl("")} />

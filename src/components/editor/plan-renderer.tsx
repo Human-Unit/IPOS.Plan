@@ -53,6 +53,8 @@ import type {
   LocalPlanContent,
 } from "@/lib/schema/plan";
 import type { TaskAssignment } from "@/lib/schema/task-assignment";
+import { useTheme } from "next-themes";
+import type { ProductionStage, ReviewCommand, TaskEditorial } from "@/lib/schema/editorial";
 import type { Task } from "@/lib/schema/task";
 import { uid } from "@/features/plans/repository";
 import { cn } from "@/lib/utils";
@@ -82,6 +84,9 @@ import {
 type Props = {
   plan: LocalPlanContent;
   onAssignmentChange?: (taskId: string, value: TaskAssignment | undefined, textWhenEmpty?: string) => void;
+  onReviewAction?: (taskId: string, action: ReviewCommand, feedback?: string) => Promise<void>;
+  onStageChange?: (taskId: string, stage: ProductionStage) => void;
+  onEditorialChange?: (taskId: string, change: Partial<TaskEditorial>) => void;
   onOpenPerson?: (id: string) => void;
   editable?: boolean;
   showCover?: boolean;
@@ -116,8 +121,12 @@ export default function PlanRenderer({
   mode = "document",
   onPlanChange,
   onAssignmentChange,
+  onReviewAction,
+  onStageChange,
+  onEditorialChange,
   onOpenPerson,
 }: Props) {
+  const { resolvedTheme } = useTheme();
   const editor = useCreateBlockNote({
     schema: editorSchema,
     dictionary: ru,
@@ -337,6 +346,9 @@ export default function PlanRenderer({
     editable,
     updateTask: onTaskChange,
     updateAssignment: onAssignmentChange,
+    updateEditorial: onEditorialChange,
+    updateStage: onStageChange,
+    reviewAction: onReviewAction,
     openPerson: onOpenPerson,
     selectedId,
     selectBlock,
@@ -833,7 +845,7 @@ export default function PlanRenderer({
               editor={editor}
               portalElements={{ default: "body" }}
               editable={editable}
-              theme="light"
+              theme={resolvedTheme === "dark" ? "dark" : "light"}
               slashMenu={false}
               sideMenu={editable}
               formattingToolbar={editable}

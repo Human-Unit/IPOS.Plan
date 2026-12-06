@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import Link from "next/link";
-import { Brand } from "@/components/plan/brand";
+import { WorkspaceHeader } from "@/components/plan/workspace-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -37,12 +37,7 @@ export function PeopleScreen() {
   );
   return (
     <>
-      <header className="app-bar">
-        <Brand />
-        <Button asChild variant="ghost">
-          <Link href="/">К планам</Link>
-        </Button>
-      </header>
+      <WorkspaceHeader />
       <main className="people-page">
         <div className="people-heading">
           <div>

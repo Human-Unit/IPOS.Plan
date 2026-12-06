@@ -6,7 +6,9 @@ import "./workspace.css";
 import "./document.css";
 import "./print.css";
 import "./people.css";
-import { Toaster } from "@/components/ui/sonner";
+import "./editorial.css";
+import "./ipos-workspace.css";
+import { AppTheme } from "@/components/theme/app-theme";
 
 export const metadata: Metadata = {
   title: "IPOS · Контент-планы",
@@ -23,7 +25,7 @@ export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="ru">
+    <html lang="ru" suppressHydrationWarning>
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link
@@ -38,8 +40,7 @@ export default function RootLayout({
         />
       </head>
       <body>
-        {children}
-        <Toaster theme="light" richColors closeButton />
+        <AppTheme>{children}</AppTheme>
       </body>
     </html>
   );

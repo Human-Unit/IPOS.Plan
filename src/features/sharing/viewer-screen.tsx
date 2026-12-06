@@ -5,7 +5,7 @@ import { LockKeyhole } from "lucide-react";
 import { decodeShare } from "@/lib/share/codec";
 import type { PortablePlan } from "@/lib/schema/plan";
 import { errorMessage } from "@/lib/labels";
-import { Brand } from "@/components/plan/brand";
+import { WorkspaceHeader } from "@/components/plan/workspace-header";
 import { PlanRenderer } from "@/components/plan/renderer";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -45,13 +45,7 @@ export function ViewerScreen() {
   }, []);
   return (
     <>
-      <header className="app-bar">
-        <Brand />
-        <span className="local-indicator">
-          <LockKeyhole size={14} aria-hidden="true" />
-          Только просмотр
-        </span>
-      </header>
+      <WorkspaceHeader compact />
       <main className="viewer-stage">
         {state.error ? (
           <div className="viewer-error">
@@ -63,9 +57,12 @@ export function ViewerScreen() {
           </div>
         ) : state.plan ? (
           <>
-            <div className="preview-notice">
-              <LockKeyhole size={16} aria-hidden="true" />
-              Снимок плана · изменения автора не обновляют эту копию
+            <div className="ipos-reader-tools">
+              <div className="preview-notice">
+                <LockKeyhole size={16} aria-hidden="true" />
+                Общий снимок · только просмотр
+              </div>
+              <Button variant="outline" onClick={() => window.print()}>Печать</Button>
             </div>
             <PlanRenderer key={state.key} plan={state.plan} showCover />
             <footer className="viewer-footer">

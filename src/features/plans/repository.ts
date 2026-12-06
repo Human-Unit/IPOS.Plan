@@ -2,7 +2,11 @@ import { db, type Activity, type Revision } from "@/lib/db/database";
 import { activityChanges } from "./activity-changes";
 import { toPortable, type Plan, type PortablePlan, type LocalPlanContent } from "@/lib/schema/plan";
 import type { LocalAssignments } from "@/lib/schema/task-assignment";
+import type { Editorial } from "@/lib/schema/editorial";
 import { canonicalAssignments, validateAssignmentPeople, assignmentEvents } from "@/features/activists/task-assignments";
+import { canonicalEditorial } from "@/features/editorial/metadata";
+import { invalidateEditedReviews, reviewEvents, withoutReviews } from "@/features/editorial/review";
+import { stageEvents } from "@/features/editorial/stages";
 export const uid = () => crypto.randomUUID();
 export const now = () => new Date().toISOString();
 export function newPlan(data?: PortablePlan): Plan {
@@ -31,9 +35,10 @@ function revision(plan: Plan, title: string): Revision {
     snapshot: structuredClone(plan),
   };
 }
-export async function createPlan(data?: PortablePlan, type = "PLAN_CREATED", assignments?: LocalAssignments) {
+export async function createPlan(data?: PortablePlan, type = "PLAN_CREATED", assignments?: LocalAssignments, editorial?: Editorial) {
   const plan = newPlan(data ? toPortable(data) : undefined);
   if (assignments) plan.assignments = canonicalAssignments({ ...plan, assignments });
+  if (editorial) plan.editorial = canonicalEditorial({ ...plan, editorial });
   await db.transaction("rw", db.plans, db.activity, db.settings, async () => {
     await validateAssignmentPeople(plan.assignments);
     await db.plans.add(plan);
@@ -56,15 +61,22 @@ export async function savePlan(plan: Plan): Promise<Plan> {
       throw new Error(
         "План изменён в другой вкладке. Экспортируйте текущую копию и перезагрузите страницу.",
       );
+    const draft = invalidateEditedReviews(previous, plan);
     const saved = {
-      ...plan,
+      ...draft,
       ...portable,
       version: plan.version + 1,
       updatedAt: now(),
       assignments: canonicalAssignments({ ...plan, ...portable }),
+      editorial: canonicalEditorial({ ...draft, ...portable }),
     };
     await validateAssignmentPeople(saved.assignments);
-    const events = [...activityChanges(toPortable(previous), portable), ...assignmentEvents(previous, saved)].map(
+    const events = [
+      ...activityChanges(toPortable(previous), portable),
+      ...assignmentEvents(previous, saved),
+      ...stageEvents(previous, saved),
+      ...reviewEvents(previous, saved),
+    ].map(
       ({ type, message, metadata }) => ({
         ...event(plan.id, type, message),
         metadata: metadata?.taskId && typeof metadata.taskId === "string" && type !== "TASK_PEOPLE_CHANGED" ? { ...metadata, identityVersion: 1, personIds: (saved.assignments?.[metadata.taskId] ?? previous.assignments?.[metadata.taskId])?.people.map(p => p.personId) ?? [] } : metadata,
@@ -102,6 +114,7 @@ export async function replacePlan(
       version: current.version + 1,
       updatedAt: now(),
       assignments: type === "PLAN_RESTORED" ? canonicalAssignments(data) : undefined,
+      editorial: type === "PLAN_RESTORED" ? canonicalEditorial(data) : undefined,
     };
     await validateAssignmentPeople(next.assignments);
     await db.plans.put(next);
@@ -114,8 +127,12 @@ export async function replacePlan(
           : "Восстановлена версия",
       ),
     );
-    const peopleEvents = assignmentEvents(current, next).map(change => ({ ...event(plan.id, change.type, change.message), metadata: change.metadata }));
-    if (peopleEvents.length) await db.activity.bulkAdd(peopleEvents);
+    const taskEvents = [
+      ...assignmentEvents(current, next),
+      ...stageEvents(current, next),
+      ...reviewEvents(current, next),
+    ].map(change => ({ ...event(plan.id, change.type, change.message), metadata: change.metadata }));
+    if (taskEvents.length) await db.activity.bulkAdd(taskEvents);
     return next;
   });
 }
@@ -127,5 +144,5 @@ export async function deletePlan(id: string) {
   });
 }
 export async function duplicatePlan(plan: Plan) {
-  return createPlan({ ...toPortable(plan), title: `${plan.title} — копия` }, "PLAN_CREATED", canonicalAssignments(plan));
+  return createPlan({ ...toPortable(plan), title: `${plan.title} — копия` }, "PLAN_CREATED", canonicalAssignments(plan), withoutReviews(plan.editorial));
 }

@@ -33,6 +33,7 @@ test("directory keeps duplicate names distinct and supports candidate review, al
   await edit
     .getByRole("button", { name: "Сохранить профиль", exact: true })
     .click();
+  await expect(edit).toBeHidden();
   await page.reload();
   await expect(page.getByText("Другие написания: Ислам")).toBeVisible();
   await expect(page.getByText("Предпочитает репортажные съёмки")).toBeVisible();
