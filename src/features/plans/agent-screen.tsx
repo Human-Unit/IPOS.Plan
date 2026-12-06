@@ -1,192 +1,278 @@
-"use client";
+﻿"use client";
 
-import Image from "next/image";
 import Link from "next/link";
-import { useRef, useState, type FormEvent } from "react";
-import { CheckCircle2, Clock3, FileText, Layers, ListTodo, MapPin, Send, ShieldCheck } from "lucide-react";
+import { useEffect, useRef, useState, type FormEvent, type MouseEvent } from "react";
+import {
+  BarChart3, CalendarDays, Check, CheckCircle2, ChevronDown, ChevronRight, Clock3,
+  FileText, Layers, Plus, Send, Sparkles,
+} from "lucide-react";
+import { Select } from "radix-ui";
 import { WorkspaceHeader } from "@/components/plan/workspace-header";
 import { Button } from "@/components/ui/button";
-import { assignmentRows, type AssignmentRow } from "@/features/activists/workload";
-import { confirmedAssignment, taskHref } from "@/features/activists/task-assignments";
+import { usePeople } from "@/features/activists/people-hooks";
+import { getPerson } from "@/features/activists/people-repository";
+import { taskHref } from "@/features/activists/task-assignments";
+import { assignmentRows } from "@/features/activists/workload";
+import { displayDay } from "@/features/editorial/calendar";
 import { useEditorialPlans } from "@/features/editorial/use-editorial-plans";
 import { errorMessage } from "@/lib/labels";
-import type { Plan } from "@/lib/schema/plan";
-import { deadlineInfo, emptyTaskFilter, matchesTask, normalizeSearch, taskStats } from "./productivity";
+import { agentPrompts, prepareAgentChange, runAgentCommand, type AgentAnswer, type AgentProposal } from "./agent-commands";
+import { localDate, unfinished } from "./productivity";
 import { savePlan, uid } from "./repository";
-import { useLocalDate } from "./use-local-date";
 
 const shortcuts = [
-  { key: "summary", label: "Сводка", icon: FileText, prompt: "Покажи сводку по плану" },
-  { key: "overdue", label: "Просрочено", icon: Clock3, prompt: "Какие задачи просрочены?" },
-  { key: "review", label: "На проверке", icon: CheckCircle2, prompt: "Какие задачи на проверке?" },
-  { key: "workload", label: "Нагрузка", icon: ListTodo, prompt: "Покажи нагрузку по плану" },
-] as const;
+  { label: "Сводка", icon: FileText, prompt: agentPrompts.summary },
+  { label: "Просрочено", icon: Clock3, prompt: agentPrompts.overdue },
+  { label: "На проверке", icon: CheckCircle2, prompt: agentPrompts.review },
+  { label: "Нагрузка", icon: BarChart3, prompt: agentPrompts.workload },
+  { label: "Календарь", icon: CalendarDays, prompt: agentPrompts.calendar },
+];
 
-type Answer = { text: string; tasks?: AssignmentRow[]; people?: { id: string; name: string; count: number }[]; href?: string; label?: string };
-type Proposal = { plan: Plan; title: string };
-
-function answerFor(plan: Plan, input: string, today: string): Answer {
-  const rows = assignmentRows([plan]);
-  const tasks = rows.map(row => row.task);
-  const command = shortcuts.find(({ prompt }) => normalizeSearch(prompt) === normalizeSearch(input))?.key;
-  switch (command) {
-    case "summary": {
-      const stats = taskStats(tasks, today);
-      return { text: `Задач в плане: ${tasks.length}. Не завершено: ${stats.unfinished}. Готово: ${stats.completed}.` };
-    }
-    case "overdue": {
-      const late = rows.filter(row => deadlineInfo(row.task, today).kind === "overdue");
-      return { text: late.length ? `Просрочено задач: ${late.length}.` : "В этом плане нет просроченных задач.", tasks: late };
-    }
-    case "review": {
-      const review = rows.filter(({ task }) => task.status === "review");
-      return { text: review.length ? `На проверке: ${review.length}.` : "В этом плане нет задач на проверке.", tasks: review };
-    }
-    case "workload": {
-      const people = new Map<string, { id: string; name: string; count: number }>();
-      let assigned = 0;
-      for (const { task } of rows) {
-        if (task.status === "done" || task.status === "cancelled") continue;
-        const participants = confirmedAssignment(plan, task.id)?.people ?? [];
-        if (participants.length) assigned++;
-        for (const person of participants) {
-          const record = people.get(person.personId);
-          people.set(person.personId, { id: person.personId, name: person.name, count: (record?.count ?? 0) + 1 });
-        }
-      }
-      const outstanding = taskStats(tasks, today).unfinished;
-      return {
-        text: `Незавершённых задач с привязкой к профилю: ${assigned} из ${outstanding}.`,
-        people: [...people.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, "ru")),
-        href: "/activists/workload",
-        label: "Нагрузка команды",
-      };
-    }
-    default: {
-      const matches = rows.filter(({ task }) => matchesTask(task, { ...emptyTaskFilter, query: input }, today));
-      return { text: matches.length ? `Найдено задач: ${matches.length}.` : "Задач по запросу не найдено. Можно ввести название, имя ответственного или выбрать быстрый запрос.", tasks: matches };
-    }
-  }
-}
+type AgentTurn = { id: string; request: string; result: AgentAnswer | AgentProposal };
+const emptyThread: AgentTurn[] = [];
+const cancelled: AgentAnswer = { text: "Изменение отменено." };
 
 export function AgentScreen() {
   const data = useEditorialPlans();
-  const today = useLocalDate();
+  const roster = usePeople();
   const input = useRef<HTMLTextAreaElement>(null);
+  const transcript = useRef<HTMLDivElement>(null);
+  const proposalHeading = useRef<HTMLHeadingElement>(null);
+  const answerPanel = useRef<HTMLElement>(null);
+  const focusAnswer = useRef(false);
+  const saving = useRef(false);
   const [planId, setPlanId] = useState("");
   const [request, setRequest] = useState("");
-  const [answer, setAnswer] = useState<Answer>();
-  const [proposal, setProposal] = useState<Proposal>();
+  const [threads, setThreads] = useState<Record<string, AgentTurn[]>>({});
   const [busy, setBusy] = useState(false);
   const plans = data?.plans ?? [];
   const selected = plans.find(plan => plan.id === planId) ?? plans[0];
+  const turns = selected ? threads[selected.id] ?? emptyThread : emptyThread;
+  const latest = turns.at(-1);
+  const proposal = latest && "kind" in latest.result ? latest.result : undefined;
+  const canCompose = Boolean(selected) && !busy;
+  const exampleTask = selected && assignmentRows([selected]).find(({ task }) => unfinished(task) && task.title.trim() && !task.title.includes("»"))?.task.title;
+  const examplePerson = roster.people.find(person => person.membershipStatus !== "inactive" && !person.displayName.includes("»"));
+  const examples = [
+    { label: "Создай задачу «Сценарий Reels»", prompt: "Создай задачу «Сценарий Reels»" },
+    { label: "Назначить участника на задачу", prompt: "Назначь «" + (exampleTask ?? "Название задачи") + "» «" + (examplePerson?.displayName ?? "Имя участника") + "»" },
+    { label: "Покажи, что просрочено", prompt: "Покажи, что просрочено" },
+    { label: "Что сейчас на согласовании?", prompt: "Что сейчас на согласовании?" },
+  ];
+
+  useEffect(() => {
+    const viewport = transcript.current;
+    if (viewport) viewport.scrollTop = latest ? viewport.scrollHeight : 0;
+    if (proposal) proposalHeading.current?.focus();
+    else if (latest && focusAnswer.current) {
+      focusAnswer.current = false;
+      answerPanel.current?.focus();
+    }
+  }, [latest, proposal, selected?.id]);
+
+  function replaceResult(id: string, turnId: string, result: AgentAnswer) {
+    setThreads(previous => ({
+      ...previous,
+      [id]: (previous[id] ?? []).map(turn => turn.id === turnId ? { ...turn, result } : turn),
+    }));
+  }
+
+  function switchPlan(id: string) {
+    if (selected && proposal && latest) replaceResult(selected.id, latest.id, cancelled);
+    setPlanId(id);
+    setRequest("");
+  }
+
+  function newChat() {
+    if (!selected || busy) return;
+    setThreads(previous => ({ ...previous, [selected.id]: emptyThread }));
+    setRequest("");
+    input.current?.focus();
+  }
+
+  function fillPrompt(prompt: string) {
+    if (selected) setPlanId(selected.id);
+    setRequest(prompt);
+    input.current?.focus();
+  }
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!selected || busy || !request.trim()) return;
-    setProposal(undefined);
-    const match = request.trim().match(/^(?:добавь|создай) задачу\s*:\s*(.*)$/i);
-    if (match) {
-      const title = match[1].trim();
-      if (!title || title.length > 500) {
-        setAnswer({ text: "Укажите название задачи длиной от 1 до 500 символов." });
-        return;
-      }
-      setAnswer(undefined);
-      setProposal({ plan: selected, title });
-      return;
-    }
-    setAnswer(answerFor(selected, request.trim(), today));
+    const command = request.trim();
+    if (!selected || busy || !command) return;
+    setPlanId(selected.id);
+    const result = runAgentCommand(selected, command, localDate(), roster.people, roster.ready ? roster.error : "Справочник команды ещё загружается. Повторите запрос через несколько секунд.");
+    const turn: AgentTurn = { id: uid(), request: command, result };
+    setThreads(previous => ({
+      ...previous,
+      [selected.id]: [...(previous[selected.id] ?? []).map(item => "kind" in item.result ? { ...item, result: cancelled } : item), turn],
+    }));
+    setRequest("");
+    if (!("kind" in result)) input.current?.focus();
   }
 
   async function confirm() {
-    if (!proposal || busy) return;
+    if (!proposal || !latest || saving.current) return;
+    saving.current = true;
+    focusAnswer.current = true;
     setBusy(true);
     try {
-      const { plan, title } = proposal;
-      const taskId = uid();
-      await savePlan({
-        ...plan,
-        blocks: [...plan.blocks, { id: uid(), type: "task", props: { taskId } }],
-        tasks: { ...plan.tasks, [taskId]: { id: taskId, title, status: "todo", priority: "medium" } },
+      if (proposal.kind === "assign") {
+        const current = await getPerson(proposal.person.id);
+        if (!current || current.version !== proposal.person.version) {
+          throw new Error("Профиль участника изменился. Повторите запрос и проверьте назначение.");
+        }
+      }
+      const { taskId, next } = prepareAgentChange(proposal);
+      await savePlan(next);
+      replaceResult(proposal.plan.id, latest.id, {
+        text: proposal.kind === "create" ? "Задача добавлена в план." : "Участник назначен. " + proposal.person.displayName + " теперь в списке участников задачи.",
+        href: taskHref(next.id, taskId), label: "Открыть задачу",
       });
-      setProposal(undefined);
-      setRequest("");
-      setAnswer({ text: "Задача добавлена в план.", href: taskHref(plan.id, taskId), label: "Открыть задачу" });
     } catch (cause) {
-      setProposal(undefined);
-      setAnswer({ text: errorMessage(cause) });
+      replaceResult(proposal.plan.id, latest.id, { text: errorMessage(cause), error: true });
     } finally {
       setBusy(false);
+      saving.current = false;
     }
   }
 
+  function cancel() {
+    if (proposal && latest) replaceResult(proposal.plan.id, latest.id, cancelled);
+    input.current?.focus();
+  }
+
+  function chooseExample(event: MouseEvent<HTMLButtonElement>) {
+    const button = event.currentTarget;
+    button.closest("details")?.removeAttribute("open");
+    if (button.dataset.prompt) fillPrompt(button.dataset.prompt);
+  }
+
+  const starterButtons = examples.map(({ label, prompt }) => (
+    <button key={label} type="button" disabled={!canCompose} data-prompt={prompt} onClick={chooseExample}>
+      {label}<ChevronRight size={16} aria-hidden="true" />
+    </button>
+  ));
+
   return (
-    <>
+    <div className="ipos-agent-shell">
       <WorkspaceHeader />
-      <main className="ipos-agent">
-        <section className="ipos-agent-workspace" aria-labelledby="agent-title">
-          <div>
-            <h1 id="agent-title">Что в плане<br />на сегодня?</h1>
-            <p className="ipos-agent-intro">Проверьте задачи и сроки медиасектора или откройте сводку по плану.</p>
-            <form className="ipos-composer" onSubmit={submit}>
-              <div className="ipos-plan-picker">
-                <label htmlFor="agent-plan">Текущий план</label>
-                <span><Layers size={16} aria-hidden="true" />
-                  <select id="agent-plan" value={selected?.id ?? ""} disabled={!selected || busy} onChange={event => {
-                    setPlanId(event.target.value);
-                    setAnswer(undefined);
-                    setProposal(undefined);
-                  }}>
-                    {!selected && <option value="">{data ? "Нет сохранённых планов" : "Загружаем планы…"}</option>}
-                    {plans.map(plan => <option key={plan.id} value={plan.id}>{plan.title}</option>)}
-                  </select>
-                </span>
+      <main className="ipos-agent-stage" aria-labelledby="agent-title" data-started={turns.length > 0 || undefined}>
+        <div className="ipos-agent-toolbar">
+          <h1 id="agent-title"><Sparkles size={19} aria-hidden="true" />Агент медиасектора</h1>
+          <div className="ipos-agent-toolbar-actions">
+            {selected && plans.length > 1 ? (
+              <Select.Root value={selected.id} disabled={busy} onValueChange={switchPlan}>
+                <Select.Trigger className="ipos-agent-picker" aria-label="Активный план">
+                  <Layers size={17} aria-hidden="true" />
+                  <span className="ipos-agent-picker-label">Активный план</span>
+                  <span className="ipos-agent-plan-title"><Select.Value /></span>
+                  <Select.Icon asChild><ChevronDown size={16} aria-hidden="true" /></Select.Icon>
+                </Select.Trigger>
+                <Select.Content className="ipos-agent-plan-menu" position="popper" sideOffset={8} collisionPadding={12}>
+                  <Select.Viewport className="ipos-agent-plan-options">
+                    {plans.map(plan => (
+                      <Select.Item key={plan.id} value={plan.id} className="ipos-agent-plan-option">
+                        <Select.ItemText>{plan.title}</Select.ItemText>
+                        <Select.ItemIndicator><Check size={16} aria-hidden="true" /></Select.ItemIndicator>
+                      </Select.Item>
+                    ))}
+                  </Select.Viewport>
+                </Select.Content>
+              </Select.Root>
+            ) : (
+              <div className="ipos-agent-picker">
+                <Layers size={17} aria-hidden="true" />
+                <span className="ipos-agent-picker-label">Активный план</span>
+                <span className="ipos-agent-plan-title">{selected?.title ?? (data ? "Нет сохранённых планов" : "Загружаем планы…")}</span>
               </div>
-              <div className="ipos-prompt">
-                <label className="sr-only" htmlFor="agent-request">Команда или вопрос</label>
-                <textarea id="agent-request" ref={input} value={request} onChange={event => setRequest(event.target.value)} placeholder="Напишите команду или вопрос…" rows={2} maxLength={520} required disabled={!selected || busy} />
-                <Button type="submit" size="icon" aria-label="Отправить" disabled={!selected || busy || !request.trim()}><Send size={20} aria-hidden="true" /></Button>
-              </div>
-            </form>
-            <div className="ipos-shortcuts" role="group" aria-label="Быстрые запросы">
-              {shortcuts.map(({ label, icon: Icon, prompt }) => <Button key={label} type="button" variant="outline" disabled={!selected || busy} onClick={() => {
-                setRequest(prompt);
-                input.current?.focus();
-              }}><Icon size={16} aria-hidden="true" />{label}</Button>)}
-            </div>
-            <p className="ipos-agent-note"><ShieldCheck size={16} aria-hidden="true" />Изменения применяются после подтверждения.</p>
-            {data?.error ? <p className="ipos-notice" role="alert">{data.error}</p> : data && !selected
-              ? <p className="ipos-empty-copy"><Link href="/">Откройте библиотеку</Link>, чтобы добавить план.</p>
-              : selected && <p className="ipos-agent-hint">Для новой задачи введите «Создай задачу: Название».</p>}
-            {proposal && <section className="ipos-agent-answer" aria-label="Подтверждение новой задачи">
-              <h2>Добавить задачу в «{proposal.plan.title}»?</h2>
-              <p>{proposal.title}</p>
-              <div className="ipos-actions">
-                <Button disabled={busy} onClick={() => void confirm()}>{busy ? "Добавляем…" : "Подтвердить"}</Button>
-                <Button disabled={busy} variant="outline" onClick={() => setProposal(undefined)}>Отмена</Button>
-              </div>
-            </section>}
-            {answer && <section className="ipos-agent-answer" aria-label="Ответ агента">
-              <p role="status">{answer.text}</p>
-              {!!answer.tasks?.length && <ul>{answer.tasks.slice(0, 10).map(row => (
-                <li key={row.task.id}><Link href={taskHref(row.planId, row.task.id)}>{row.task.title || "Задача без названия"}</Link></li>
-              ))}</ul>}
-              {!!answer.people?.length && <ul>{answer.people.slice(0, 10).map(person => (
-                <li key={person.id}><Link href={`/activists/${encodeURIComponent(person.id)}`}>{person.name}</Link> · {person.count}</li>
-              ))}</ul>}
-              {answer.href && <Link href={answer.href}>{answer.label}</Link>}
-            </section>}
+            )}
+            <Button type="button" variant="outline" className="ipos-agent-new-chat" disabled={!canCompose || (!turns.length && !request)} onClick={newChat}>
+              <Plus size={17} aria-hidden="true" /><span>Новый чат</span>
+            </Button>
           </div>
-        </section>
-        <figure className="ipos-agent-campus">
-          <Image src="/brand/campus-dushanbe.webp" alt="Иллюстрация здания филиала МГУ в Душанбе в сумерках" fill sizes="(max-width: 760px) 100vw, 49vw" preload />
-          <figcaption>
-            <strong>Филиал МГУ<br />в Душанбе</strong>
-            <span><span><MapPin size={15} aria-hidden="true" />ул. Бохтар, 35/1</span><span>Иллюстрация</span></span>
-          </figcaption>
-        </figure>
+        </div>
+        <div className="ipos-agent-viewport" ref={transcript} role="region" aria-label="Переписка" tabIndex={turns.length ? 0 : undefined}>
+          {turns.length ? (
+            <ol className="ipos-agent-thread" aria-label="Диалог с агентом">
+              {turns.map(turn => {
+                const result = turn.result;
+                const active = turn === latest;
+                return (
+                  <li className="ipos-agent-turn" key={turn.id}>
+                    <p className="ipos-agent-message"><span className="sr-only">Вы. </span>{turn.request}</p>
+                    <div className="ipos-agent-reply">
+                      <span className="ipos-agent-avatar"><Sparkles size={17} aria-hidden="true" /></span>
+                      {"kind" in result ? (
+                        <section className="ipos-agent-answer ipos-agent-proposal" aria-label="Подтверждение изменения" onKeyDown={event => {
+                          if (event.key === "Escape" && !busy) cancel();
+                        }}>
+                          <h2 ref={proposalHeading} tabIndex={-1}>{result.kind === "create" ? "Добавить задачу?" : "Назначить участника?"}</h2>
+                          <p>План «{result.plan.title}» · {result.title}</p>
+                          {result.kind === "assign" && <p>Участник · {result.person.displayName}</p>}
+                          <div className="ipos-actions">
+                            <Button disabled={busy} onClick={() => void confirm()}>{busy ? "Сохраняем…" : "Подтвердить"}</Button>
+                            <Button disabled={busy} variant="outline" onClick={cancel}>Отмена</Button>
+                          </div>
+                        </section>
+                      ) : (
+                        <section className="ipos-agent-answer" aria-label={active ? "Ответ агента" : undefined} ref={active ? answerPanel : undefined} tabIndex={active ? -1 : undefined}>
+                          <p role={active ? result.error ? "alert" : "status" : undefined} className={result.error ? "ipos-agent-reply-error" : undefined}>{result.text}</p>
+                          {!!result.tasks?.length && <ul>{result.tasks.slice(0, 10).map(row => (
+                            <li key={row.task.id}><Link href={taskHref(row.planId, row.task.id)}>{row.task.title || "Задача без названия"}</Link></li>
+                          ))}</ul>}
+                          {!!result.events?.length && <ul>{result.events.slice(0, 10).map(({ day, kind, row }) => (
+                            <li key={kind + row.task.id}><time dateTime={day}>{displayDay(day)}</time> · {kind === "publication" ? "Публикация" : "Дедлайн"} · <Link href={taskHref(row.planId, row.task.id)}>{row.task.title || "Задача без названия"}</Link></li>
+                          ))}</ul>}
+                          {!!result.people?.length && <ul>{result.people.slice(0, 10).map(person => (
+                            <li key={person.id}><Link href={"/activists/" + encodeURIComponent(person.id)}>{person.name}</Link> · {person.count}</li>
+                          ))}</ul>}
+                          {result.href && <Link href={result.href}>{result.label}</Link>}
+                        </section>
+                      )}
+                    </div>
+                  </li>
+                );
+              })}
+            </ol>
+          ) : (
+            <div className="ipos-agent-welcome">
+              <span className="ipos-agent-avatar"><Sparkles size={29} aria-hidden="true" /></span>
+              <h2>С чего начнём?</h2>
+              {data?.error ? <p role="alert">{data.error}</p> : data && !selected
+                ? <p><Link href="/">Откройте контент-планы</Link>, чтобы добавить план.</p>
+                : <p>Спросите о задачах, сроках или согласовании в активном плане.</p>}
+              {selected && <div className="ipos-agent-starters" role="group" aria-label="Быстрые примеры">{starterButtons}</div>}
+            </div>
+          )}
+        </div>
+        <div className="ipos-agent-dock">
+          <div className="ipos-agent-shortcuts" role="group" aria-label="Быстрые запросы">
+            {shortcuts.map(({ label, icon: Icon, prompt }) => (
+              <Button key={label} type="button" variant="outline" disabled={!canCompose} onClick={() => fillPrompt(prompt)}>
+                <Icon size={16} aria-hidden="true" />{label}
+              </Button>
+            ))}
+            {!!turns.length && <details className="ipos-agent-more">
+              <summary>Примеры<ChevronDown size={14} aria-hidden="true" /></summary>
+              <div className="ipos-agent-starters">{starterButtons}</div>
+            </details>}
+          </div>
+          <form onSubmit={submit} className="ipos-agent-form">
+            <div className="ipos-agent-composer">
+              <label className="sr-only" htmlFor="agent-request">Команда или вопрос</label>
+              <textarea id="agent-request" ref={input} value={request} onChange={event => setRequest(event.target.value)} onKeyDown={event => {
+                if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+                  event.preventDefault();
+                  event.currentTarget.form?.requestSubmit();
+                }
+              }} placeholder="Сообщение агенту…" rows={1} maxLength={560} required disabled={!canCompose} />
+              <Button type="submit" size="icon" aria-label="Отправить" disabled={!canCompose || !request.trim()}><Send size={19} aria-hidden="true" /></Button>
+            </div>
+          </form>
+          <p>Изменения задач требуют подтверждения.</p>
+        </div>
       </main>
-    </>
+    </div>
   );
 }

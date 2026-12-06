@@ -14,12 +14,9 @@ function constantTimeMatch(provided: string, expected: string) {
 }
 
 export function isAdminConfigured() {
-  return Boolean(
-    process.env.IPOS_ADMIN_PASSWORD?.length &&
-    process.env.IPOS_ADMIN_PASSWORD.length >= 24 &&
-    process.env.IPOS_ADMIN_SESSION_SECRET?.length &&
-    process.env.IPOS_ADMIN_SESSION_SECRET.length >= 48,
-  );
+  const passwordLength = process.env.IPOS_ADMIN_PASSWORD?.length ?? 0;
+  const secretLength = process.env.IPOS_ADMIN_SESSION_SECRET?.length ?? 0;
+  return passwordLength >= 24 && passwordLength <= 256 && secretLength >= 48;
 }
 
 export function correctAdminPassword(value: unknown) {

@@ -8,6 +8,7 @@ import "./print.css";
 import "./people.css";
 import "./editorial.css";
 import "./ipos-workspace.css";
+import { PageEntrance } from "@/components/plan/page-entrance";
 import { AppTheme } from "@/components/theme/app-theme";
 
 export const metadata: Metadata = {
@@ -40,7 +41,7 @@ export default function RootLayout({
         />
       </head>
       <body>
-        <AppTheme>{children}</AppTheme>
+        <AppTheme><PageEntrance>{children}</PageEntrance></AppTheme>
       </body>
     </html>
   );

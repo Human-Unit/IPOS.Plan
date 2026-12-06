@@ -30,8 +30,8 @@ The editor uses frost on its sticky toolbar. Shared snapshots and published plan
 ## Data and setup
 
 - Dashboard totals, deadlines, and publication dates come from IndexedDB. The planner retains its local autosave, history, import, export, and backup flows.
-- The Agent processes local plan data. It supports the four quick queries, task search, and `Создай задачу: Название`. Creating a task requires confirmation and checks the plan version before writing.
-- Admin sign-in uses server environment variables `IPOS_ADMIN_PASSWORD` and `IPOS_ADMIN_SESSION_SECRET`. The workspace shows drafts from the browser after sign-in.
+- The Agent processes local plan and team data. The chat keeps a separate conversation for each plan while the page is open. Its five quick queries include upcoming deadlines and planned publications. It searches tasks, accepts `Создай задачу: Название`, and resolves `Назначь «Название задачи» Имя Фамилия` against the selected plan and local roster. Both edits require confirmation in the chat and check the plan version before writing.
+- For local admin access, run `npm run setup:admin`, then restart the app. The command creates `.env.local` with a random password and a separate session secret. Use `IPOS_ADMIN_PASSWORD` from that file to sign in. If `.env.local` already exists, add the credentials there and keep its other settings. A hosted deployment loads `IPOS_ADMIN_PASSWORD` (24–256 characters) and `IPOS_ADMIN_SESSION_SECRET` (at least 48 characters) from its own server environment. The workspace shows drafts from the browser after sign-in.
 - Public publishing uses the existing publication service with `BLOB_READ_WRITE_TOKEN` and `IPOS_PUBLISH_ACCESS_KEY`. Shared snapshots work from their link without those settings.
 - Publication dates and approval feedback use local editorial metadata. Portable JSON and shared snapshots retain the existing document format.
 
