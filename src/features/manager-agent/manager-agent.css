@@ -1,0 +1,28 @@
+.manager-agent { max-width: 1100px; padding-bottom: 3rem; }
+.manager-agent-heading { margin-bottom: 1.5rem; }
+.manager-agent-heading h1 { font: 750 clamp(2rem, 5vw, 2.85rem)/1.14 "Montserrat", sans-serif; margin: .4rem 0; }
+.manager-agent-kicker { display: inline-flex; align-items: center; gap: .5rem; color: var(--primary); font-size: .875rem; font-weight: 650; }
+.manager-agent-layout { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 1rem; align-items: start; }
+.manager-agent-panel { min-width: 0; border: 1px solid var(--border); background: var(--card); border-radius: 10px; padding: clamp(1rem, 3vw, 1.5rem); overflow-wrap: anywhere; }
+.manager-agent-panel h2 { font: 700 1.1rem/1.35 "Montserrat", sans-serif; }
+.manager-agent-panel p { margin-block: .55rem; }
+.manager-agent-label { display: block; margin-bottom: .35rem; font-weight: 650; }
+.manager-agent select, .manager-agent textarea {
+  display: block; width: 100%; min-height: 44px; border: 1px solid var(--border); border-radius: 6px;
+  background: var(--background); color: var(--foreground); padding: .55rem .7rem; font-size: 1rem;
+}
+.manager-agent textarea { resize: vertical; margin-bottom: .7rem; }
+.manager-agent select:focus-visible, .manager-agent textarea:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.manager-agent-shortcuts { display: flex; flex-wrap: wrap; gap: .5rem; margin: .75rem 0 1rem; }
+.manager-agent button, .manager-agent-panel > a { min-height: 44px; }
+.manager-agent-reply:not(:empty) { border-top: 1px solid var(--border); margin-top: 1rem; padding-top: .5rem; }
+.manager-agent-reply li, .manager-agent-help li { padding-block: .35rem; }
+.manager-agent-reply a { color: var(--primary); text-decoration: underline; }
+.manager-agent-reply small { color: var(--muted-foreground); display: block; }
+.manager-agent-help code { background: var(--muted); padding: .15rem .3rem; border-radius: 4px; }
+.manager-agent-proposal { padding: .9rem; margin-top: 1rem; border: 1px solid var(--primary); border-radius: 6px; }
+.manager-agent-proposal dl { display: flex; flex-wrap: wrap; gap: .7rem 1.4rem; }
+.manager-agent-proposal dt { color: var(--muted-foreground); font-size: .85rem; }
+.manager-agent-proposal dd { margin: 0; font-weight: 650; }
+.manager-agent-proposal .manager-agent-shortcuts { margin-bottom: 0; }
+@media (max-width: 730px) { .manager-agent-layout { grid-template-columns: minmax(0, 1fr); } }

@@ -201,6 +201,9 @@ export function Dashboard() {
             <Button asChild variant="outline">
               <Link href="/analytics"><ChartBar data-icon="inline-start" />Аналитика</Link>
             </Button>
+            <Button asChild variant="outline">
+              <Link href="/agent"><Bot data-icon="inline-start" />Агент</Link>
+            </Button>
           </nav>
           <div className="dashboard-library-surface">
             <nav className="dashboard-filters" aria-label="Фильтры планов">
