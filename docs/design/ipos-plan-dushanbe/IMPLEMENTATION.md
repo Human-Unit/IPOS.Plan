@@ -10,6 +10,12 @@ The revised dashboard combines the supplied full-width cobalt composition with t
 
 Browser captures with local sample plans are available for [desktop light](dashboard-mix-light.png), [desktop dark](dashboard-mix-dark.png), and [mobile](dashboard-mix-mobile.png).
 
+## Site-wide design
+
+The dashboard’s cobalt palette and frosted navigation extend to the full workspace. The editorial links use a smaller capsule, and the Plans, Agent, Team, and Admin screens use translucent surfaces to group the controls each page needs. The production board uses consistent lane boundaries, the calendar highlights the current date, and analytics keep totals and charts in separate sections.
+
+The editor uses frost on its sticky toolbar. Shared snapshots and published plans place their status and print action in a bar aligned with the document. The application error, reader errors, and 404 page use the same recovery layout. Controls respond to focus and state changes, and Agent feedback has a short appearance transition. Reduced transparency restores solid surfaces, and reduced motion removes the Agent reveal.
+
 | Reference | App surface |
 | --- | --- |
 | Dashboard and library | `/dashboard` and `/` |
@@ -19,7 +25,7 @@ Browser captures with local sample plans are available for [desktop light](dashb
 | Editorial board, calendar, analytics | `/board`, `/calendar`, `/analytics` |
 | Admin sign-in and workspace | `/admin/login` and `/admin` |
 | Shared snapshot and published plan | `/view#p=…` and `/p/[id]` |
-| Recovery | App Router error boundary with retry and dashboard actions |
+| Recovery and 404 | App Router error boundary with retry and dashboard actions, plus a branded missing-page screen |
 
 ## Data and setup
 
@@ -34,3 +40,4 @@ Browser captures with local sample plans are available for [desktop light](dashb
 - The production build and TypeScript check passed on Next.js 16.4.5. ESLint passed for application source and the changed browser tests.
 - Vitest passed 133 tests, including editorial data and publication concurrency with a mocked storage provider. Playwright passed all 31 browser regression tests.
 - An additional Chromium walkthrough covered 13 routes at five viewport and theme combinations, including a full local Admin session and the shared snapshot. The published reader rendered a fixture, and the unconfigured publishing API returned its expected unavailable response. Live Vercel Blob publishing was outside the local verification.
+- The site-wide pass checked 18 screen states at 320, 390, 768, and 1440 px in both themes. It exercised local Admin sign-in and sign-out, a real shared snapshot, a publication fixture, a synthetic app error and retry, a 404 response, print preview, and the reduced-motion and reduced-transparency settings.
