@@ -24,6 +24,7 @@ export function DashboardOpening({ recentPlan, busy, onCreate }: Props) {
       <div className="dashboard-opening-inner dashboard-wrap">
         <div className="dashboard-overview-heading">
           <div className="dashboard-hero-copy">
+            <span className="dashboard-campus-kicker">СТУДЕНЧЕСКИЙ СОВЕТ / ФИЛИАЛ МГУ</span>
             <h1 id="dashboard-title">Контент-планы</h1>
             <p>Брифы, съёмки и задачи медиасектора в одной библиотеке.</p>
           </div>
@@ -57,6 +58,7 @@ export function DashboardOpening({ recentPlan, busy, onCreate }: Props) {
           </div>
         )}
       </div>
+      <span className="dashboard-campus-credit">Душанбе · архитектурная иллюстрация</span>
     </section>
   );
 }

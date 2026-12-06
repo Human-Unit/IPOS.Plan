@@ -13,7 +13,8 @@ test("agent reads the plan and saves only confirmed proposals", async ({ page })
   await expect(page).toHaveURL(/\/plan\//);
   await page.goto("/");
   await page.getByRole("link", { name: "Агент", exact: true }).click();
-  const planChoice = page.getByLabel("Контент-план");
+  await expect(page).toHaveURL(/\/agent$/);
+  const planChoice = page.getByRole("combobox", { name: "Контент-план", exact: true });
   await planChoice.selectOption({ label: "Редакция: проверка агента" });
   await page.getByRole("button", { name: "Что просрочено?" }).click();
   await expect(page.getByRole("link", { name: "Интервью" })).toHaveAttribute("href", /#task=film$/);
@@ -43,8 +44,9 @@ test("agent page has no horizontal overflow on phones", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 680 });
   await page.goto("/");
   await page.getByRole("link", { name: "Агент", exact: true }).click();
+  await expect(page).toHaveURL(/\/agent$/);
   await expect(page.getByRole("heading", { name: "Агент медиасектора" })).toBeVisible();
-  await expect(page.getByLabel("Контент-план")).toBeVisible();
+  await expect(page.getByRole("combobox", { name: "Контент-план", exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });
 

@@ -26,3 +26,57 @@
 .manager-agent-proposal dd { margin: 0; font-weight: 650; }
 .manager-agent-proposal .manager-agent-shortcuts { margin-bottom: 0; }
 @media (max-width: 730px) { .manager-agent-layout { grid-template-columns: minmax(0, 1fr); } }
+
+/* Dushanbe Editorial: a campus welcome surface, not a replacement agent. */
+.manager-agent-header { width: min(calc(100% - 40px), 1520px); margin-inline: auto; min-height: 84px; display: grid; grid-template-columns: minmax(0,1fr) auto minmax(0,1fr); align-items:center; gap:12px; }
+.manager-agent-header > .theme-control { justify-self:end; }
+.manager-agent-nav { position:relative; z-index:5; }
+.manager-agent-nav summary { list-style:none; cursor:pointer; min-height:46px; display:flex; align-items:center; gap:12px; padding:0 20px; background:#101010; color:white; border-radius:999px; font-weight:650; }
+.manager-agent-nav summary::-webkit-details-marker { display:none; }
+.manager-agent-nav summary span { border-left:1px solid #ffffff45; padding-left:12px; }
+.manager-agent-nav nav { position:absolute; top:calc(100% + 8px); left:50%; transform:translateX(-50%); display:grid; width:200px; padding:6px; border:1px solid var(--border); border-radius:12px; background:var(--popover); color:var(--popover-foreground); box-shadow:0 12px 32px #0003; }
+.manager-agent-nav nav a { padding:9px 12px; border-radius:6px; text-decoration:none; }
+.manager-agent-nav nav a:hover { background:var(--accent); }
+.manager-agent.people-page { position:relative; isolation:isolate; width:min(calc(100% - 40px),1520px); max-width:none; margin:0 auto 24px; padding:clamp(24px,5vw,76px); min-height:calc(100svh - 110px); border-radius:24px; overflow:hidden; background:var(--canvas); }
+.manager-agent[data-conversation="false"] { display:flex; flex-direction:column; justify-content:center; color:#fff; background:#0b152c; }
+.manager-agent[data-conversation="false"]::before { content:""; position:absolute; inset:0; z-index:-2; background:url("/brand/campus-dushanbe.webp") right 35% / auto 115% no-repeat; }
+.manager-agent[data-conversation="false"]::after { content:""; position:absolute; inset:0; z-index:-1; background:linear-gradient(90deg,#08142cf5 0%,#0c1a35ed 28%,#1025568f 64%,#0b173833 100%),linear-gradient(0deg,#09152bf5,transparent 72%); }
+.manager-agent-heading { margin:0 0 18px; min-width:0; }
+.manager-agent-heading h1 { font-size:clamp(2.25rem,5.5vw,5.4rem); line-height:1.02; letter-spacing:-.05em; margin:clamp(22px,5vw,64px) 0 14px; }
+.manager-agent-heading p { max-width:65ch; font-size:clamp(.95rem,1.4vw,1.15rem); }
+.manager-agent-identity { display:flex; flex-wrap:wrap; gap:10px 20px; justify-content:space-between; color:var(--muted-foreground); font-size:.78rem; font-weight:650; letter-spacing:.035em; }
+.manager-agent[data-conversation="false"] :is(.manager-agent-heading p,.manager-agent-identity) { color:#d4ddf2; }
+.manager-agent-layout { display:block; width:min(100%,960px); }
+.manager-agent-panel { padding:0; background:transparent; border:0; }
+.manager-agent[data-conversation="false"] .manager-agent-panel { color:white; }
+.manager-agent[data-conversation="false"] :is(select,textarea) { background:#10192b; color:#f5f7ff; border-color:#aebbd3; border-radius:14px; }
+.manager-agent[data-conversation="false"] textarea::placeholder { color:#bdc6d9; }
+.manager-agent[data-conversation="false"] :is(select,textarea):focus-visible { outline-color:#aabcff; }
+.manager-agent[data-conversation="false"] .manager-agent-shortcuts [data-variant="outline"] { background:#1b2b4a; color:#fff; border-color:#627495; }
+.manager-agent[data-conversation="false"] .manager-agent-shortcuts [data-variant="default"] { background:#132fc1; color:#fff; }
+.manager-agent .manager-agent-shortcuts button { border-radius:999px; }
+.manager-agent textarea { min-height:86px; }
+.manager-agent-help { margin-top:12px; padding:12px 0; font-size:.87rem; }
+.manager-agent-help summary { cursor:pointer; font-weight:650; width:fit-content; }
+.manager-agent-help code { overflow-wrap:anywhere; }
+.manager-agent[data-conversation="false"] .manager-agent-help :is(.muted,small) { color:#d4ddf2; }
+.manager-agent[data-conversation="false"] .manager-agent-help code { background:#20314f; color:#f5f7ff; }
+.manager-agent-campus-credit { margin-top:16px; font-size:.75rem; color:#ced8ee; }
+.manager-agent[data-conversation="true"] .manager-agent-campus-credit { display:none; }
+.manager-agent[data-conversation="true"] .manager-agent-heading h1 { font-size:clamp(1.8rem,4vw,2.8rem); margin-top:24px; }
+.manager-agent[data-conversation="true"] .manager-agent-layout { margin-inline:auto; }
+.manager-agent[data-conversation="true"] .manager-agent-panel { background:var(--card); border:1px solid var(--border); padding:clamp(14px,3vw,24px); border-radius:14px; }
+.manager-agent[data-conversation="false"] .person-error { background:var(--danger-surface); color:var(--destructive); padding:8px; border-radius:6px; }
+@media (max-width:767px) {
+  .manager-agent-header { width:calc(100% - 24px); min-height:72px; grid-template-columns:minmax(0,1fr) auto; gap:6px; padding-block:8px; }
+  .manager-agent-header > .theme-control { grid-column:2; grid-row:1; }
+  .manager-agent-header .brand-description { display:none; }
+  .manager-agent-nav { grid-column:1/-1; justify-self:center; }
+  .manager-agent.people-page { width:calc(100% - 24px); border-radius:18px; min-height:0; padding:22px 16px; }
+  .manager-agent[data-conversation="false"]::before { background-size:cover; background-position:58% center; }
+  .manager-agent[data-conversation="false"]::after { background:linear-gradient(90deg,#08142ce8,#10255691),linear-gradient(0deg,#09152b,transparent 80%); }
+  .manager-agent-identity { font-size:.68rem; }
+  .manager-agent-heading h1 { font-size:clamp(2rem,8.5vw,3.5rem); }
+  .manager-agent-nav summary { min-height:44px; }
+  .manager-agent textarea { font-size:16px; }
+}
