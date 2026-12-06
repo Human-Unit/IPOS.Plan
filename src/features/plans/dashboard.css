@@ -363,3 +363,17 @@
 @keyframes council-paper-inward { from { transform: translate(19%, 12%) rotate(9deg); } }
 @keyframes council-stack-open { from { transform: none; } }
 @keyframes council-progress-in { from { transform: scaleX(0); } }
+
+/* Campus identity within the existing dashboard; preserve library controls. */
+.dashboard-opening { background: #14266a; }
+.dashboard-opening .council-paper-scene { background: linear-gradient(90deg,#12266f 3%,#132b78ee 36%,#132fc180 70%,#0c19365c),url("/brand/campus-dushanbe.webp") right 35% / auto 155% no-repeat; }
+.dashboard-opening .council-paper-scene > span { display:none; }
+.dashboard-opening .council-paper-scene::after { opacity:.4; }
+.dashboard-campus-kicker { display:block; margin-bottom:8px; color:#dce5ff; font-size:11px; font-weight:700; letter-spacing:.055em; }
+.dashboard-campus-credit { position:absolute; right:max(16px,calc((100% - 1248px)/2)); bottom:5px; font-size:11px; color:#dce5ff; }
+.dashboard-opening-inner { padding-bottom:36px; }
+@media (max-width:767px) {
+  .dashboard-opening .council-paper-scene { background:linear-gradient(90deg,#12266ff2,#132b78b8),url("/brand/campus-dushanbe.webp") center 35% / cover no-repeat; }
+  .dashboard-opening-inner { padding-bottom:29px; }
+  .dashboard-campus-credit { font-size:10px; }
+}

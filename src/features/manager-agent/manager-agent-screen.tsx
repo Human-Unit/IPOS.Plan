@@ -3,7 +3,8 @@
 import { useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { ArrowUpRight, Bot, Check, Send } from "lucide-react";
-import { EditorialHeader } from "@/components/plan/editorial-header";
+import { Brand } from "@/components/plan/brand";
+import { ThemeControl } from "@/components/theme/theme-control";
 import { Button } from "@/components/ui/button";
 import { useLiveQuery } from "dexie-react-hooks";
 import { getPerson, listPeople } from "@/features/activists/people-repository";
@@ -104,12 +105,26 @@ export function ManagerAgentScreen({ aiAvailable }: { aiAvailable: boolean }) {
   }
 
   return <>
-    <EditorialHeader backHref="/" backLabel="К планам" />
-    <main className="people-page manager-agent">
+    <header className="manager-agent-header">
+      <Brand />
+      <details className="manager-agent-nav">
+        <summary aria-label="Навигация рабочего пространства">☰ <span>Агент</span></summary>
+        <nav aria-label="Рабочее пространство">
+          <Link href="/">Контент-планы</Link>
+          <Link href="/board">Доска</Link>
+          <Link href="/calendar">Календарь</Link>
+          <Link href="/activists">Активисты</Link>
+          <Link href="/analytics">Аналитика</Link>
+          <Link href="/admin">Админка</Link>
+        </nav>
+      </details>
+      <ThemeControl />
+    </header>
+    <main className="people-page manager-agent" data-conversation={Boolean(sent || reply || notice || failure)}>
       <div className="manager-agent-heading">
-        <span className="manager-agent-kicker"><Bot size={17} aria-hidden="true" /> IPOS · Рабочее пространство</span>
-        <h1>Агент медиасектора</h1>
-        <p className="muted">Проверьте сроки, согласование и нагрузку. Изменения сохраняются только после вашего подтверждения.</p>
+        <div className="manager-agent-identity"><span>СТУДЕНЧЕСКИЙ СОВЕТ / ФИЛИАЛ МГУ</span><span>ДУШАНБЕ</span></div>
+        <h1 aria-label="Агент медиасектора">{sent || reply || notice || failure ? "Агент медиасектора" : <>Создаём.<br />Организуем.</>}</h1>
+        <p className="muted">Ваш помощник в работе медиасектора. Изменения сохраняются только после вашего подтверждения.</p>
       </div>
       {!library && <p role="status">Загрузка планов…</p>}
       {library?.error && <p role="alert" className="person-error">{library.error}</p>}
@@ -133,7 +148,7 @@ export function ManagerAgentScreen({ aiAvailable }: { aiAvailable: boolean }) {
           <form onSubmit={submit}>
             <label className="manager-agent-label" htmlFor="manager-command">Команда</label>
             <textarea id="manager-command" value={input} maxLength={680} rows={3} disabled={!plan || busy}
-              placeholder="Например: Перемести «Интервью» в Монтаж" onChange={(event) => setInput(event.target.value)} />
+              placeholder="Чем займёмся сегодня?" onChange={(event) => setInput(event.target.value)} />
             <div className="manager-agent-shortcuts">
               <Button type="submit" disabled={!plan || !today || busy || !input.trim()}><Send aria-hidden="true" /> Отправить команду</Button>
               {aiAvailable && <Button type="button" variant="outline" disabled={!plan || !today || busy || !input.trim()} onClick={() => void interpret()}><Bot aria-hidden="true" /> Разобрать с AI</Button>}
@@ -168,8 +183,8 @@ export function ManagerAgentScreen({ aiAvailable }: { aiAvailable: boolean }) {
             </div>
           </section>}
         </section>
-        <aside className="manager-agent-panel manager-agent-help">
-          <h2>Что можно сделать</h2>
+        <details className="manager-agent-panel manager-agent-help">
+          <summary>Что можно сделать</summary>
           <p>Используйте быстрые команды для обзора или напишите одну команду с названием задачи в кавычках.</p>
           <ul>
             <li><code>Создай задачу «Сценарий Reels»</code></li>
@@ -178,8 +193,9 @@ export function ManagerAgentScreen({ aiAvailable }: { aiAvailable: boolean }) {
             <li><code>Перемести «Интервью» в Монтаж</code></li>
           </ul>
           <p className="muted">Обычные команды обрабатываются в этом браузере. Планы не передаются AI-сервисам. Агент не публикует материалы.</p>
-        </aside>
+        </details>
       </div>}
+      <p className="manager-agent-campus-credit">Филиал МГУ в Душанбе · архитектурная иллюстрация</p>
     </main>
   </>;
 }
